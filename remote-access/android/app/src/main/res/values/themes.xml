@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Ryadom" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="colorPrimary">@color/teal</item>
+        <item name="colorOnPrimary">@color/bg</item>
+        <item name="android:statusBarColor">@color/bg</item>
+        <item name="android:navigationBarColor">@color/bg</item>
+        <item name="android:windowBackground">@color/bg</item>
+        <item name="android:textColor">@color/text</item>
+    </style>
+
+    <style name="RyadomSpinner" parent="Widget.AppCompat.Spinner">
+        <item name="android:background">@android:color/transparent</item>
+        <item name="android:popupBackground">@drawable/spinner_popup</item>
+        <item name="android:popupElevation">12dp</item>
+        <item name="android:dropDownVerticalOffset">8dp</item>
+        <item name="android:overlapAnchor">false</item>
+        <item name="android:dropDownSelector">@drawable/spinner_ripple</item>
+    </style>
+
+    <style name="RyadomIconButton">
+        <item name="android:layout_width">40dp</item>
+        <item name="android:layout_height">40dp</item>
+        <item name="android:background">@drawable/focus_row</item>
+        <item name="android:padding">8dp</item>
+        <item name="android:scaleType">centerInside</item>
+        <item name="android:focusable">true</item>
+    </style>
+</resources>

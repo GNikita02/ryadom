@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="bg">#101418</color>
+    <color name="teal">#2DD4BF</color>
+    <color name="text">#F2F5F8</color>
+    <color name="muted">#9AA4B2</color>
+    <color name="panel">#1A2026</color>
+    <color name="popup">#243038</color>
+    <color name="line">#3A4650</color>
+    <color name="tealSoft">#332DD4BF</color>
+    <color name="black">#000000</color>
+</resources>

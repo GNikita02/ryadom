@@ -1,0 +1,362 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/bg">
+
+    <ScrollView
+        android:id="@+id/connectGroup"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:fillViewport="true"
+        android:padding="20dp">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:id="@+id/title"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="@string/app_name"
+                    android:textColor="@color/text"
+                    android:textSize="28sp"
+                    android:textStyle="bold" />
+
+                <ImageButton
+                    android:id="@+id/btnLogConnect"
+                    style="@style/RyadomIconButton"
+                    android:contentDescription="Журнал"
+                    android:nextFocusUp="@id/btnConnect"
+                    android:src="@drawable/ic_log" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/pairedTitle"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:text="Сопряжённые"
+                android:textColor="@color/muted"
+                android:visibility="gone" />
+
+            <LinearLayout
+                android:id="@+id/pairedList"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnDiscover"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:focusable="true"
+                android:text="Найти" />
+
+            <LinearLayout
+                android:id="@+id/hostList"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:orientation="vertical" />
+
+            <com.google.android.material.textfield.TextInputLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:hint="IP">
+
+                <com.google.android.material.textfield.TextInputEditText
+                    android:id="@+id/fieldHost"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:inputType="text"
+                    android:nextFocusDown="@id/fieldPort" />
+            </com.google.android.material.textfield.TextInputLayout>
+
+            <com.google.android.material.textfield.TextInputLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:hint="Порт">
+
+                <com.google.android.material.textfield.TextInputEditText
+                    android:id="@+id/fieldPort"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:inputType="number"
+                    android:nextFocusDown="@id/fieldPin"
+                    android:nextFocusUp="@id/fieldHost"
+                    android:text="49500" />
+            </com.google.android.material.textfield.TextInputLayout>
+
+            <com.google.android.material.textfield.TextInputLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:hint="PIN">
+
+                <com.google.android.material.textfield.TextInputEditText
+                    android:id="@+id/fieldPin"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:inputType="number"
+                    android:maxLength="6"
+                    android:nextFocusDown="@id/btnConnect"
+                    android:nextFocusUp="@id/fieldPort" />
+            </com.google.android.material.textfield.TextInputLayout>
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnConnect"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:focusable="true"
+                android:nextFocusDown="@id/btnLogConnect"
+                android:nextFocusUp="@id/fieldPin"
+                android:text="Подключиться" />
+
+            <TextView
+                android:id="@+id/status"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:textColor="@color/muted"
+                android:textSize="14sp" />
+        </LinearLayout>
+    </ScrollView>
+
+    <LinearLayout
+        android:id="@+id/sessionGroup"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@color/bg"
+        android:orientation="vertical"
+        android:visibility="gone">
+
+        <LinearLayout
+            android:id="@+id/topBarRow"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+        <HorizontalScrollView
+            android:id="@+id/topBarScroll"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:scrollbars="none">
+
+            <LinearLayout
+                android:id="@+id/topBar"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingStart="8dp"
+                android:paddingEnd="4dp">
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnDisplay"
+                    style="@style/Widget.Material3.Button.TextButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:focusable="true"
+                    android:text="Экран 1" />
+
+                <Spinner
+                    android:id="@+id/qualitySpin"
+                    style="@style/RyadomSpinner"
+                    android:layout_width="92dp"
+                    android:layout_height="wrap_content"
+                    android:contentDescription="Качество"
+                    android:dropDownWidth="168dp"
+                    android:spinnerMode="dropdown" />
+
+                <Spinner
+                    android:id="@+id/fpsSpin"
+                    style="@style/RyadomSpinner"
+                    android:layout_width="72dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="10dp"
+                    android:contentDescription="Кадры в секунду"
+                    android:dropDownWidth="132dp"
+                    android:spinnerMode="dropdown" />
+
+                <Spinner
+                    android:id="@+id/hostSpin"
+                    style="@style/RyadomSpinner"
+                    android:layout_width="108dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="8dp"
+                    android:contentDescription="Компьютер"
+                    android:dropDownWidth="200dp"
+                    android:spinnerMode="dropdown" />
+
+                <TextView
+                    android:id="@+id/rtt"
+                    android:layout_width="72dp"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="monospace"
+                    android:gravity="end|center_vertical"
+                    android:text="— мс"
+                    android:textColor="@color/text" />
+            </LinearLayout>
+        </HorizontalScrollView>
+
+            <ImageButton
+                android:id="@+id/btnKeyboard"
+                style="@style/RyadomIconButton"
+                android:contentDescription="Клавиатура"
+                android:src="@drawable/ic_keyboard" />
+
+            <ImageButton
+                android:id="@+id/btnHostKeyboard"
+                style="@style/RyadomIconButton"
+                android:contentDescription="Клавиатура компьютера"
+                android:src="@drawable/ic_keyboard_pc" />
+
+            <ImageButton
+                android:id="@+id/btnLog"
+                style="@style/RyadomIconButton"
+                android:contentDescription="Журнал"
+                android:src="@drawable/ic_log" />
+
+            <ImageButton
+                android:id="@+id/btnCinema"
+                style="@style/RyadomIconButton"
+                android:contentDescription="На весь экран"
+                android:src="@drawable/ic_fullscreen" />
+
+            <ImageButton
+                android:id="@+id/btnSound"
+                style="@style/RyadomIconButton"
+                android:contentDescription="Звук"
+                android:src="@drawable/ic_volume" />
+
+            <ImageButton
+                android:id="@+id/btnDisconnect"
+                style="@style/RyadomIconButton"
+                android:contentDescription="Отключить"
+                android:src="@drawable/ic_disconnect" />
+        </LinearLayout>
+
+        <FrameLayout
+            android:id="@+id/videoHolder"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:background="@color/black">
+
+            <TextureView
+                android:id="@+id/surface"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:layout_gravity="center" />
+
+            <View
+                android:id="@+id/cursor"
+                android:layout_width="14dp"
+                android:layout_height="14dp"
+                android:background="@drawable/cursor"
+                android:visibility="invisible" />
+        </FrameLayout>
+
+        <HorizontalScrollView
+            android:id="@+id/keyBar"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:visibility="gone">
+
+            <LinearLayout
+                android:id="@+id/keyBarInner"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:padding="4dp" />
+        </HorizontalScrollView>
+
+        <HorizontalScrollView
+            android:id="@+id/fnBar"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:visibility="gone">
+
+            <LinearLayout
+                android:id="@+id/fnBarInner"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:padding="4dp" />
+        </HorizontalScrollView>
+
+        <ru.ryadom.client.input.ImeField
+            android:id="@+id/imeField"
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:background="@android:color/transparent"
+            android:imeOptions="flagNoExtractUi|flagNoFullscreen"
+            android:inputType="text|textNoSuggestions" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/logPanel"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@color/panel"
+        android:clickable="true"
+        android:focusable="false"
+        android:orientation="vertical"
+        android:padding="12dp"
+        android:visibility="gone">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="Журнал"
+                android:textColor="@color/text"
+                android:textSize="18sp"
+                android:textStyle="bold" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnLogClose"
+                style="@style/Widget.Material3.Button.TextButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Закрыть" />
+        </LinearLayout>
+
+        <ScrollView
+            android:id="@+id/logScroll"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1">
+
+            <TextView
+                android:id="@+id/logBody"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:fontFamily="monospace"
+                android:textColor="@color/text"
+                android:textSize="12sp" />
+        </ScrollView>
+    </LinearLayout>
+</FrameLayout>

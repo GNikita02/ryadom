@@ -5,3 +5,4 @@
 /android/local.properties
 /android/.idea/
 *.iml
+/dist/

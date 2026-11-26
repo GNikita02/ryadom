@@ -549,10 +549,16 @@ func (m *Frame) Unmarshal(body []byte) error {
 	return nil
 }
 
+const (
+	AudioPCM  uint8 = 0
+	AudioOpus uint8 = 1
+)
+
 type Audio struct {
 	Seq      uint32
 	Rate     uint32
 	Channels uint8
+	Codec    uint8
 	PCM      []byte
 }
 
@@ -561,6 +567,7 @@ func (m Audio) Marshal() ([]byte, error) {
 	binary.LittleEndian.PutUint32(b[0:4], m.Seq)
 	binary.LittleEndian.PutUint32(b[4:8], m.Rate)
 	b[8] = m.Channels
+	b[9] = m.Codec
 	copy(b[10:], m.PCM)
 	return b, nil
 }
@@ -572,6 +579,7 @@ func (m *Audio) Unmarshal(body []byte) error {
 	m.Seq = binary.LittleEndian.Uint32(body[0:4])
 	m.Rate = binary.LittleEndian.Uint32(body[4:8])
 	m.Channels = body[8]
+	m.Codec = body[9]
 	m.PCM = append([]byte(nil), body[10:]...)
 	return nil
 }

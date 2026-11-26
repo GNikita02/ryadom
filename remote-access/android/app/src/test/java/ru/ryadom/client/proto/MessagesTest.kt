@@ -61,6 +61,20 @@ class MessagesTest {
     }
 
     @Test
+    fun audioOpusCodecByte() {
+        val payload = byteArrayOf(0xFC.toByte(), 0xFF.toByte())
+        val msg = Message.Audio(7, 48000, 2, Message.Audio.CODEC_OPUS, payload)
+        val parsed = Message.parse(msg.encode()) as Message.Audio
+        assertEquals(7L, parsed.seq)
+        assertEquals(48000, parsed.rate)
+        assertEquals(2, parsed.channels)
+        assertEquals(Message.Audio.CODEC_OPUS, parsed.codec)
+        assertArrayEquals(payload, parsed.pcm)
+        val body = msg.body()
+        assertEquals(1, body[9].toInt() and 0xFF)
+    }
+
+    @Test
     fun hidZeroIsModifierOnly() {
         val key = Message.Key(0, Hid.ACTION_DOWN, Hid.MOD_CTRL)
         assertEquals(0, key.hid)

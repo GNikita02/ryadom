@@ -286,16 +286,27 @@ sealed class Message {
         override fun body(): ByteArray = byteArrayOf(if (show) 1 else 0)
     }
 
-    data class Audio(val seq: Long, val rate: Int, val channels: Int, val pcm: ByteArray) : Message() {
+    data class Audio(
+        val seq: Long,
+        val rate: Int,
+        val channels: Int,
+        val codec: Int,
+        val pcm: ByteArray
+    ) : Message() {
         override val type: Int = Wire.AUDIO
         override fun body(): ByteArray {
             val buf = ByteBuffer.allocate(10 + pcm.size).order(ByteOrder.LITTLE_ENDIAN)
             buf.putInt(seq.toInt())
             buf.putInt(rate)
             buf.put(channels.toByte())
-            buf.put(0)
+            buf.put(codec.toByte())
             buf.put(pcm)
             return buf.array()
+        }
+
+        companion object {
+            const val CODEC_PCM = 0
+            const val CODEC_OPUS = 1
         }
     }
 
@@ -412,10 +423,10 @@ sealed class Message {
                     val seq = buf.int.toLong() and 0xFFFF_FFFFL
                     val rate = buf.int
                     val channels = buf.get().toInt() and 0xFF
-                    buf.get()
+                    val codec = buf.get().toInt() and 0xFF
                     val pcm = ByteArray(body.size - 10)
                     buf.get(pcm)
-                    Audio(seq, rate, channels, pcm)
+                    Audio(seq, rate, channels, codec, pcm)
                 }
                 Wire.LOG -> {
                     val n = buf.short.toInt() and 0xFFFF

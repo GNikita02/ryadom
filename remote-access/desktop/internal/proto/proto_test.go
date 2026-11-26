@@ -209,16 +209,19 @@ func TestReadEOF(t *testing.T) {
 
 func TestAudioRoundTrip(t *testing.T) {
 	pcm := []byte{0, 1, 2, 3, 4, 5}
-	msg := Audio{Seq: 7, Rate: 48000, Channels: 2, PCM: pcm}
+	msg := Audio{Seq: 7, Rate: 48000, Channels: 2, Codec: AudioOpus, PCM: pcm}
 	body, err := msg.Marshal()
 	if err != nil {
 		t.Fatal(err)
+	}
+	if body[9] != AudioOpus {
+		t.Fatalf("codec byte %d", body[9])
 	}
 	var back Audio
 	if err := back.Unmarshal(body); err != nil {
 		t.Fatal(err)
 	}
-	if back.Seq != 7 || back.Rate != 48000 || back.Channels != 2 || string(back.PCM) != string(pcm) {
+	if back.Seq != 7 || back.Rate != 48000 || back.Channels != 2 || back.Codec != AudioOpus || string(back.PCM) != string(pcm) {
 		t.Fatalf("%+v", back)
 	}
 }

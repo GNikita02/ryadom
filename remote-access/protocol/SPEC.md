@@ -122,9 +122,10 @@ The client keeps showing the last decoded frame.
 
 | id | name | direction | body |
 |----|------|-----------|------|
-| 22 | Audio | H→C | `u32 seq`, `u32 rate`, `u8 channels`, `u8 pad`, PCM s16le interleaved |
+| 22 | Audio | H→C | `u32 seq`, `u32 rate`, `u8 channels`, `u8 codec`, `u8 payload[]` |
 
-`rate` is 48000 and `channels` is 2. Each packet is 20 ms: 960 frames, 3840 bytes.
+`rate` is 48000 and `channels` is 2. `codec` is 0 for PCM s16le interleaved (same as the old pad byte) or 1 for one Opus packet. The rest of the body is the payload: 3840 bytes of PCM (20 ms, 960 frames) or exactly one Opus packet (not an Ogg page).
+The host encodes with libopus via ffmpeg when that encoder exists (48 kHz stereo, 20 ms, about 48 kbit/s, low-delay). If ffmpeg has no libopus/opus, it sends codec 0 PCM.
 The host captures the playback monitor (what the computer plays), not the microphone.
 The client may ignore `Audio`. A client that plays it drops a packet when playback falls behind.
 

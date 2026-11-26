@@ -51,3 +51,26 @@ func TestSplitTwoAUs(t *testing.T) {
 		t.Fatal(FirstVCLType(aus[1]))
 	}
 }
+
+func TestAssemblerHoldsPartialAU(t *testing.T) {
+	var a AUAssembler
+	au1 := bytes.Join([][]byte{
+		makeNAL(NALAUD, 0x10),
+		makeNAL(NALIDR, 0x88),
+	}, nil)
+	a.Push(au1)
+	if _, ok := a.Pop(); ok {
+		t.Fatal("emitted before the next AUD")
+	}
+	a.Push([]byte{0, 0, 0, 1, NALAUD, 0x10, 0, 0, 0, 1, NALSlice})
+	got, ok := a.Pop()
+	if !ok {
+		t.Fatal("first AU not released")
+	}
+	if FirstVCLType(got) != NALIDR {
+		t.Fatalf("vcl %d", FirstVCLType(got))
+	}
+	if _, ok := a.Pop(); ok {
+		t.Fatal("partial P-frame emitted")
+	}
+}

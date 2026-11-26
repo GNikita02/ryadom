@@ -86,9 +86,9 @@ func (g *Stream) ReadAU() ([]byte, error) {
 			continue
 		}
 		if isTimeout(err) {
-			if g.asm.Ready() {
-				return g.asm.Take(), nil
-			}
+			// A NAL is finished only when the next start code arrives.
+			// Flushing on this timeout sent a cut-off P-frame; the picture
+			// then smeared until the next IDR.
 			continue
 		}
 		return nil, err

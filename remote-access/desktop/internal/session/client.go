@@ -10,6 +10,7 @@ import (
 	"sync"
 	"time"
 
+	"ryadom/desktop/internal/audioplay"
 	"ryadom/desktop/internal/logbuf"
 	"ryadom/desktop/internal/pairs"
 	"ryadom/desktop/internal/proto"
@@ -414,9 +415,18 @@ func (c *Client) videoLoop(gen int) {
 			if err := a.Unmarshal(body); err != nil {
 				continue
 			}
-			if c.Ev.OnAudio != nil {
-				c.Ev.OnAudio(a.PCM, a.Rate, a.Channels)
+			if c.Ev.OnAudio == nil {
+				continue
 			}
+			if a.Codec == proto.AudioOpus {
+				cb := c.Ev.OnAudio
+				rate, ch := a.Rate, a.Channels
+				audioplay.SubmitOpus(a.PCM, func(pcm []byte) {
+					cb(pcm, rate, ch)
+				})
+				continue
+			}
+			c.Ev.OnAudio(a.PCM, a.Rate, a.Channels)
 		case proto.TypeLog:
 			c.handleLog(body)
 		default:

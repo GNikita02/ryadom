@@ -69,6 +69,7 @@ func opusOutArgs() []string {
 		"-vbr", "off",
 		"-b:a", "48k",
 		"-flush_packets", "1",
+		"-muxdelay", "0", "-muxpreload", "0",
 		// Default ogg page is about one second (50 frames). The client then
 		// plays a short burst and waits, which is the stutter.
 		"-page_duration", "20000",

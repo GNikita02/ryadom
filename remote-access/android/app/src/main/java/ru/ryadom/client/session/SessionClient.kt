@@ -35,7 +35,7 @@ class SessionClient(
     private val generation = AtomicInteger(0)
     private val gate = Any()
     private val writerQ = LinkedBlockingQueue<Message>(256)
-    private val opusQ = ArrayBlockingQueue<ByteArray>(16)
+    private val opusQ = ArrayBlockingQueue<ByteArray>(6)
     private val latestPointer = AtomicReference<Message.Pointer?>(null)
     private val lastRttMs = AtomicLong(-1)
 

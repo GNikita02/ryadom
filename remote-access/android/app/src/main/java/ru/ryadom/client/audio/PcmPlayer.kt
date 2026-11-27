@@ -12,7 +12,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 class PcmPlayer {
     private val enabled = AtomicBoolean(true)
     private val running = AtomicBoolean(false)
-    private val queue = ArrayBlockingQueue<ByteArray>(12)
+    private val queue = ArrayBlockingQueue<ByteArray>(4)
     private var worker: Thread? = null
 
     fun setEnabled(on: Boolean) {
@@ -63,9 +63,9 @@ class PcmPlayer {
         val track = opened.track
         AppLog.i("звук ${opened.rate} Гц mask=${opened.mask} stereo=${opened.stereo} resample=${opened.resample}")
         try {
-            val ahead = ArrayList<ByteArray>(4)
-            val primeUntil = System.nanoTime() + 120_000_000L
-            while (ahead.size < 4 && running.get() && System.nanoTime() < primeUntil) {
+            val ahead = ArrayList<ByteArray>(2)
+            val primeUntil = System.nanoTime() + 80_000_000L
+            while (ahead.size < 2 && running.get() && System.nanoTime() < primeUntil) {
                 val raw = queue.poll(20, TimeUnit.MILLISECONDS) ?: continue
                 ahead.add(raw)
             }
@@ -154,16 +154,24 @@ class PcmPlayer {
         if (min == AudioTrack.ERROR || min == AudioTrack.ERROR_BAD_VALUE || min <= 0) {
             throw IllegalStateException("getMinBufferSize=$min rate=$rate mask=$mask")
         }
-        val buf = min.coerceAtLeast(FRAME * 10)
+        val buf = min.coerceAtLeast(FRAME * 4)
+        val track = createTrack(rate, mask, buf, lowLatency = true)
+            ?: createTrack(rate, mask, buf, lowLatency = false)
+        if (track == null) return null
+        val ms = buf * 1000 / (rate * if (mask == CHANNELS) 4 else 2)
+        AppLog.i("буфер звука $ms мс, min=$min")
+        return track
+    }
+
+    private fun createTrack(rate: Int, mask: Int, buf: Int, lowLatency: Boolean): AudioTrack? {
         var track: AudioTrack? = null
         try {
-            track = AudioTrack.Builder()
-                .setAudioAttributes(
-                    AudioAttributes.Builder()
-                        .setUsage(AudioAttributes.USAGE_MEDIA)
-                        .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
-                        .build()
-                )
+            val attrs = AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_MEDIA)
+                .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+            if (lowLatency) attrs.setFlags(AudioAttributes.FLAG_LOW_LATENCY)
+            val builder = AudioTrack.Builder()
+                .setAudioAttributes(attrs.build())
                 .setAudioFormat(
                     AudioFormat.Builder()
                         .setEncoding(ENCODING)
@@ -173,34 +181,18 @@ class PcmPlayer {
                 )
                 .setBufferSizeInBytes(buf)
                 .setTransferMode(AudioTrack.MODE_STREAM)
-                .build()
+            if (lowLatency) builder.setPerformanceMode(AudioTrack.PERFORMANCE_MODE_LOW_LATENCY)
+            track = builder.build()
+            if (track.state != AudioTrack.STATE_INITIALIZED) {
+                releaseQuiet(track)
+                return null
+            }
+            return track
         } catch (e: Exception) {
             releaseQuiet(track)
-            AppLog.w("AudioTrack.build бросил, повтор: ${e.message}")
-            track = AudioTrack.Builder()
-                .setAudioAttributes(
-                    AudioAttributes.Builder()
-                        .setUsage(AudioAttributes.USAGE_MEDIA)
-                        .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
-                        .build()
-                )
-                .setAudioFormat(
-                    AudioFormat.Builder()
-                        .setEncoding(ENCODING)
-                        .setSampleRate(rate)
-                        .setChannelMask(mask)
-                        .build()
-                )
-                .setBufferSizeInBytes(buf)
-                .setTransferMode(AudioTrack.MODE_STREAM)
-                .build()
+            AppLog.w(if (lowLatency) "малозадержный звук: ${e.message}" else "звук: ${e.message}")
+            return null
         }
-        val state = track.state
-        if (state != AudioTrack.STATE_INITIALIZED) {
-            releaseQuiet(track)
-            throw IllegalStateException("state=$state")
-        }
-        return track
     }
 
     private fun convert(pcm: ByteArray, opened: Opened): ByteArray {

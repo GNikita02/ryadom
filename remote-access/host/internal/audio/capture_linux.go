@@ -51,7 +51,7 @@ func captureInput(device string) []string {
 	return []string{
 		"-hide_banner", "-loglevel", "error",
 		"-fflags", "nobuffer",
-		"-f", "pulse", "-i", device,
+		"-f", "pulse", "-fragment_size", "3840", "-i", device,
 		"-ac", "2", "-ar", "48000",
 	}
 }

@@ -7,6 +7,7 @@ Thumbs.db
 *.swp
 
 .gradle/
+.kotlin/
 **/build/
 local.properties
 *.apk
@@ -18,7 +19,11 @@ captures/
 
 *.exe
 *.test
-remote-access/host/cmd/ryadom/ryadom
+/dist/
+/host/cmd/ryadom/ryadom
+/host/ryadom
+/desktop/cmd/ryadom-desktop/ryadom-desktop
+/desktop/ryadom-desktop
 
 __pycache__/
 *.pyc

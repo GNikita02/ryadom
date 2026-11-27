@@ -12,7 +12,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 class PcmPlayer {
     private val enabled = AtomicBoolean(true)
     private val running = AtomicBoolean(false)
-    private val queue = ArrayBlockingQueue<ByteArray>(4)
+    private val queue = ArrayBlockingQueue<ByteArray>(6)
     private var worker: Thread? = null
 
     fun setEnabled(on: Boolean) {
@@ -154,7 +154,7 @@ class PcmPlayer {
         if (min == AudioTrack.ERROR || min == AudioTrack.ERROR_BAD_VALUE || min <= 0) {
             throw IllegalStateException("getMinBufferSize=$min rate=$rate mask=$mask")
         }
-        val buf = min.coerceAtLeast(FRAME * 4)
+        val buf = min.coerceAtLeast(FRAME * 6)
         val track = createTrack(rate, mask, buf, lowLatency = true)
             ?: createTrack(rate, mask, buf, lowLatency = false)
         if (track == null) return null

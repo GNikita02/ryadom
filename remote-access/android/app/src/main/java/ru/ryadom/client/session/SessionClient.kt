@@ -1,10 +1,12 @@
 package ru.ryadom.client.session
 
+import ru.ryadom.client.audio.OpusDecoder
 import ru.ryadom.client.proto.Message
 import ru.ryadom.client.proto.Wire
 import java.io.IOException
 import java.net.InetSocketAddress
 import java.net.Socket
+import java.util.concurrent.ArrayBlockingQueue
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
@@ -33,6 +35,7 @@ class SessionClient(
     private val generation = AtomicInteger(0)
     private val gate = Any()
     private val writerQ = LinkedBlockingQueue<Message>(256)
+    private val opusQ = ArrayBlockingQueue<ByteArray>(16)
     private val latestPointer = AtomicReference<Message.Pointer?>(null)
     private val lastRttMs = AtomicLong(-1)
 
@@ -106,6 +109,7 @@ class SessionClient(
         }
         writerQ.clear()
         latestPointer.set(null)
+        opusQ.clear()
         return closedGen
     }
 
@@ -204,7 +208,8 @@ class SessionClient(
         val controlReader = Thread({ controlReadLoop(gen) }, "ryadom-ctrl")
         val videoReader = Thread({ videoReadLoop(gen) }, "ryadom-video")
         val pinger = Thread({ pingLoop(gen) }, "ryadom-ping")
-        val extra = listOf(writer, controlReader, videoReader, pinger)
+        val opus = Thread({ opusLoop(gen) }, "ryadom-opus")
+        val extra = listOf(writer, controlReader, videoReader, pinger, opus)
         extra.forEach {
             it.isDaemon = true
             it.start()
@@ -228,8 +233,9 @@ class SessionClient(
     }
 
     private fun writeMsg(gen: Int, out: java.io.OutputStream, msg: Message): Boolean {
+        val outgoing = if (msg is Message.Ping) Message.Ping(System.nanoTime()) else msg
         return try {
-            Wire.writeFrame(out, msg.type, msg.body())
+            Wire.writeFrame(out, outgoing.type, outgoing.body())
             true
         } catch (e: Exception) {
             fail(gen, e)
@@ -276,7 +282,15 @@ class SessionClient(
                     is Message.Frame -> listener.onFrame(msg)
                     is Message.Audio -> {
                         if (msg.rate == 48000 && msg.channels == 2 && msg.pcm.isNotEmpty()) {
-                            listener.onAudio(msg.pcm)
+                            when (msg.codec) {
+                                Message.Audio.CODEC_OPUS -> {
+                                    if (!opusQ.offer(msg.pcm)) {
+                                        opusQ.poll()
+                                        opusQ.offer(msg.pcm)
+                                    }
+                                }
+                                else -> listener.onAudio(msg.pcm)
+                            }
                         }
                     }
                     else -> {}
@@ -284,6 +298,19 @@ class SessionClient(
             }
         } catch (e: Exception) {
             fail(gen, e)
+        }
+    }
+
+    private fun opusLoop(gen: Int) {
+        try {
+            while (running.get() && generation.get() == gen) {
+                val pkt = opusQ.poll(200, TimeUnit.MILLISECONDS) ?: continue
+                val pcm = OpusDecoder.decode(pkt) ?: continue
+                if (pcm.isNotEmpty() && generation.get() == gen) listener.onAudio(pcm)
+            }
+        } finally {
+            opusQ.clear()
+            OpusDecoder.release()
         }
     }
 

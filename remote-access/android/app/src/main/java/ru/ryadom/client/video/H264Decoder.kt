@@ -35,6 +35,7 @@ class H264Decoder {
     private var geomH = 0
     private var rendered = 0
     private var queued = 0
+    private var ptsUs = 0L
 
     @Synchronized
     fun setSurface(s: Surface?) {
@@ -55,6 +56,13 @@ class H264Decoder {
 
     @Synchronized
     fun onAnnexB(annexB: ByteArray, idr: Boolean) {
+        val units = splitAccessUnits(annexB)
+        for (i in units.indices) {
+            feedUnit(units[i], idr && i == 0)
+        }
+    }
+
+    private fun feedUnit(annexB: ByteArray, idr: Boolean) {
         val nals = Avcc.splitAnnexB(annexB)
         for (n in nals) {
             when (Avcc.nalType(n)) {
@@ -62,7 +70,8 @@ class H264Decoder {
                 8 -> pps = n
             }
         }
-        if (idr) pendingIdr = annexB
+        val key = idr || nals.any { Avcc.nalType(it) == 5 }
+        if (key) pendingIdr = annexB
         val s = surface
         if (s == null || !s.isValid) return
         val dim = Avcc.spsDimensions(sps ?: return)
@@ -74,8 +83,38 @@ class H264Decoder {
             if (codec == null) return
         }
         if (nals.none { Avcc.nalType(it) == 1 || Avcc.nalType(it) == 5 }) return
-        val flags = if (idr) MediaCodec.BUFFER_FLAG_KEY_FRAME else 0
+        val flags = if (key) MediaCodec.BUFFER_FLAG_KEY_FRAME else 0
         submit(annexB, flags)
+    }
+
+    private fun splitAccessUnits(buf: ByteArray): List<ByteArray> {
+        val nals = Avcc.splitAnnexB(buf)
+        if (nals.isEmpty()) return emptyList()
+        val out = ArrayList<ByteArray>()
+        var start = 0
+        fun emit(from: Int, to: Int) {
+            if (from >= to) return
+            var n = 0
+            for (i in from until to) n += 4 + nals[i].size
+            val b = ByteArray(n)
+            var o = 0
+            val sc = byteArrayOf(0, 0, 0, 1)
+            for (i in from until to) {
+                sc.copyInto(b, o)
+                o += 4
+                nals[i].copyInto(b, o)
+                o += nals[i].size
+            }
+            out.add(b)
+        }
+        for (i in nals.indices) {
+            if (i > 0 && Avcc.nalType(nals[i]) == 9) {
+                emit(start, i)
+                start = i
+            }
+        }
+        emit(start, nals.size)
+        return out
     }
 
     fun release() {
@@ -217,11 +256,18 @@ class H264Decoder {
     private fun queue(c: MediaCodec, index: Int, payload: ByteArray, flags: Int = 0) {
         try {
             if (c !== codec) return
-            val buf = c.getInputBuffer(index) ?: return
+            val buf = c.getInputBuffer(index) ?: run {
+                synchronized(lock) { freeInput.addLast(index) }
+                return
+            }
             buf.clear()
-            if (payload.size > buf.capacity()) return
+            if (payload.size > buf.capacity()) {
+                synchronized(lock) { freeInput.addLast(index) }
+                return
+            }
             buf.put(payload)
-            c.queueInputBuffer(index, 0, payload.size, System.nanoTime() / 1000, flags)
+            ptsUs += 16_667
+            c.queueInputBuffer(index, 0, payload.size, ptsUs, flags)
             if (queued < 3) {
                 val hex = payload.take(12).joinToString(" ") { "%02x".format(it) }
                 Log.i(TAG, "queued ${payload.size} $hex flags=$flags")
@@ -242,6 +288,7 @@ class H264Decoder {
         }
         rendered = 0
         queued = 0
+        ptsUs = 0
         if (c != null) {
             try {
                 c.stop()

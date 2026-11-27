@@ -12,7 +12,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 class PcmPlayer {
     private val enabled = AtomicBoolean(true)
     private val running = AtomicBoolean(false)
-    private val queue = ArrayBlockingQueue<ByteArray>(6)
+    private val queue = ArrayBlockingQueue<ByteArray>(12)
     private var worker: Thread? = null
 
     fun setEnabled(on: Boolean) {
@@ -63,16 +63,19 @@ class PcmPlayer {
         val track = opened.track
         AppLog.i("звук ${opened.rate} Гц mask=${opened.mask} stereo=${opened.stereo} resample=${opened.resample}")
         try {
+            val ahead = ArrayList<ByteArray>(4)
+            val primeUntil = System.nanoTime() + 120_000_000L
+            while (ahead.size < 4 && running.get() && System.nanoTime() < primeUntil) {
+                val raw = queue.poll(20, TimeUnit.MILLISECONDS) ?: continue
+                ahead.add(raw)
+            }
             track.play()
+            for (raw in ahead) {
+                if (!writeChunk(track, convert(raw, opened))) break
+            }
             while (running.get()) {
                 val raw = queue.poll(200, TimeUnit.MILLISECONDS) ?: continue
-                val chunk = convert(raw, opened)
-                var off = 0
-                while (off < chunk.size && running.get()) {
-                    val n = track.write(chunk, off, chunk.size - off)
-                    if (n <= 0) break
-                    off += n
-                }
+                if (!writeChunk(track, convert(raw, opened))) break
             }
         } catch (_: InterruptedException) {
         } catch (e: Exception) {
@@ -80,6 +83,16 @@ class PcmPlayer {
         } finally {
             releaseQuiet(track)
         }
+    }
+
+    private fun writeChunk(track: AudioTrack, chunk: ByteArray): Boolean {
+        var off = 0
+        while (off < chunk.size && running.get()) {
+            val n = track.write(chunk, off, chunk.size - off)
+            if (n <= 0) return false
+            off += n
+        }
+        return true
     }
 
     private data class Opened(
@@ -141,7 +154,7 @@ class PcmPlayer {
         if (min == AudioTrack.ERROR || min == AudioTrack.ERROR_BAD_VALUE || min <= 0) {
             throw IllegalStateException("getMinBufferSize=$min rate=$rate mask=$mask")
         }
-        val buf = min.coerceAtLeast(FRAME * 4)
+        val buf = min.coerceAtLeast(FRAME * 10)
         var track: AudioTrack? = null
         try {
             track = AudioTrack.Builder()

@@ -3,6 +3,7 @@ package ru.ryadom.client
 import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
 import android.content.res.Configuration
+import android.media.AudioManager
 import android.os.Build
 import android.os.Bundle
 import android.graphics.SurfaceTexture
@@ -81,6 +82,7 @@ class MainActivity : AppCompatActivity(), SessionClient.Listener, RemoteInputCon
         super.onCreate(savedInstanceState)
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        volumeControlStream = AudioManager.STREAM_MUSIC
         session = SessionClient(this)
         pairs = PairStore(this)
         discovery = HostDiscovery(this) { hosts ->
@@ -134,7 +136,10 @@ class MainActivity : AppCompatActivity(), SessionClient.Listener, RemoteInputCon
             onPoint = { x, y, show -> placeCursor(x, y, show) }
         )
         decoder.onConfigured = { session.send(Message.RequestKeyframe) }
-        decoder.onError = { AppLog.e(it) }
+        decoder.onError = {
+            AppLog.e(it)
+            session.send(Message.RequestKeyframe)
+        }
         binding.surface.isOpaque = false
         binding.surface.setOnTouchListener(pointer)
         binding.surface.setOnHoverListener { v, ev ->
@@ -180,6 +185,7 @@ class MainActivity : AppCompatActivity(), SessionClient.Listener, RemoteInputCon
     }
 
     override fun onDestroy() {
+        binding.cursor.removeCallbacks(hideCursor)
         AppLog.unwatch(logListener)
         discovery.stop()
         decoder.release()
@@ -216,6 +222,7 @@ class MainActivity : AppCompatActivity(), SessionClient.Listener, RemoteInputCon
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (isVolumeKey(event.keyCode)) return super.dispatchKeyEvent(event)
         if (!sessionOn) return super.dispatchKeyEvent(event)
         noteDevice(event)
         if (isGamepad(event)) {
@@ -527,6 +534,12 @@ class MainActivity : AppCompatActivity(), SessionClient.Listener, RemoteInputCon
         AppLog.i("устройство $name")
     }
 
+    private fun isVolumeKey(code: Int): Boolean {
+        return code == KeyEvent.KEYCODE_VOLUME_UP ||
+            code == KeyEvent.KEYCODE_VOLUME_DOWN ||
+            code == KeyEvent.KEYCODE_VOLUME_MUTE
+    }
+
     private fun isHardwareKeyboard(event: KeyEvent): Boolean {
         if (event.deviceId < 0) return false
         if (event.isFromSource(InputDevice.SOURCE_GAMEPAD) || event.isFromSource(InputDevice.SOURCE_JOYSTICK)) {
@@ -742,12 +755,22 @@ class MainActivity : AppCompatActivity(), SessionClient.Listener, RemoteInputCon
         decoder.setSurface(surface)
     }
 
+    private val hideCursor = Runnable {
+        binding.cursor.visibility = View.INVISIBLE
+    }
+
     private fun placeCursor(x: Float, y: Float, show: Boolean) {
         val c = binding.cursor
+        c.removeCallbacks(hideCursor)
+        if (!show) {
+            c.visibility = View.INVISIBLE
+            return
+        }
         val half = if (c.width > 0) c.width / 2f else 7f * resources.displayMetrics.density
         c.translationX = binding.surface.left + x - half
         c.translationY = binding.surface.top + y - half
-        c.visibility = if (show) View.VISIBLE else View.INVISIBLE
+        c.visibility = View.VISIBLE
+        c.postDelayed(hideCursor, CURSOR_HOLD_MS)
     }
 
     private fun sizeSurface() {
@@ -890,6 +913,10 @@ class MainActivity : AppCompatActivity(), SessionClient.Listener, RemoteInputCon
 
     override fun sendText(text: String) {
         session.send(Message.Text(text))
+    }
+
+    private companion object {
+        const val CURSOR_HOLD_MS = 7_000L
     }
 }
 

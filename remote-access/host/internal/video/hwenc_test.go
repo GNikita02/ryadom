@@ -20,6 +20,15 @@ func TestIDRHasSPSPPS(t *testing.T) {
 	}
 }
 
+func TestGOPIsAboutTwoSeconds(t *testing.T) {
+	if gopFrames(60) != "120" {
+		t.Fatalf("60 fps gop %s", gopFrames(60))
+	}
+	if gopFrames(24) != "48" {
+		t.Fatalf("24 fps gop %s", gopFrames(24))
+	}
+}
+
 func TestX264BuildKeepsBaselineFlags(t *testing.T) {
 	args := x264Build([]string{"-f", "x11grab", "-i", ":0"}, 1280, 720, 24)
 	want := []string{"libx264", "ultrafast", "zerolatency", "baseline", "repeat-headers=1"}

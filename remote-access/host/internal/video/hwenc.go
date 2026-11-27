@@ -37,13 +37,14 @@ func finishGrab(input []string, dw, dh, fps int) []string {
 	return pickEncoder().build(input, dw, dh, fps)
 }
 
-// gopFrames is an IDR about twice a second. A bad P-frame then smears for
-// at most that gap, on every encoder, instead of several seconds.
+// gopFrames is one IDR about every two seconds. Each access unit is sent
+// whole over TCP, so a full frame twice a second only inflates the stream.
+// The client can still ask for an extra IDR.
 func gopFrames(fps int) string {
 	if fps < 1 {
 		fps = 24
 	}
-	n := fps / 2
+	n := fps * 2
 	if n < 8 {
 		n = 8
 	}

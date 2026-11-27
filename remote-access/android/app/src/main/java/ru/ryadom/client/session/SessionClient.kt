@@ -260,6 +260,7 @@ class SessionClient(
                     is Message.Displays -> listener.onDisplays(msg.current, msg.monitors)
                     is Message.PairGrant -> listener.onPaired(msg.name, msg.hostId, msg.key)
                     is Message.LogLine -> listener.onLogLine(msg.text)
+                    is Message.Audio -> takeAudio(msg)
                     is Message.Bye -> {
                         fail(gen, IOException("сервер отправил Bye"))
                         return
@@ -280,24 +281,25 @@ class SessionClient(
                 val msg = parseQuiet(t, body) ?: continue
                 when (msg) {
                     is Message.Frame -> listener.onFrame(msg)
-                    is Message.Audio -> {
-                        if (msg.rate == 48000 && msg.channels == 2 && msg.pcm.isNotEmpty()) {
-                            when (msg.codec) {
-                                Message.Audio.CODEC_OPUS -> {
-                                    if (!opusQ.offer(msg.pcm)) {
-                                        opusQ.poll()
-                                        opusQ.offer(msg.pcm)
-                                    }
-                                }
-                                else -> listener.onAudio(msg.pcm)
-                            }
-                        }
-                    }
+                    is Message.Audio -> takeAudio(msg)
                     else -> {}
                 }
             }
         } catch (e: Exception) {
             fail(gen, e)
+        }
+    }
+
+    private fun takeAudio(msg: Message.Audio) {
+        if (msg.rate != 48000 || msg.channels != 2 || msg.pcm.isEmpty()) return
+        when (msg.codec) {
+            Message.Audio.CODEC_OPUS -> {
+                if (!opusQ.offer(msg.pcm)) {
+                    opusQ.poll()
+                    opusQ.offer(msg.pcm)
+                }
+            }
+            else -> listener.onAudio(msg.pcm)
         }
     }
 

@@ -126,7 +126,7 @@ The client keeps showing the last decoded frame.
 
 `rate` is 48000 and `channels` is 2. `codec` is 0 for PCM s16le interleaved (same as the old pad byte) or 1 for one Opus packet. The rest of the body is the payload: 3840 bytes of PCM (20 ms, 960 frames) or exactly one Opus packet (not an Ogg page).
 The host encodes with libopus via ffmpeg when that encoder exists (48 kHz stereo, 20 ms, about 48 kbit/s, low-delay). If ffmpeg has no libopus/opus, it sends codec 0 PCM.
-The host captures the playback monitor (what the computer plays), not the microphone.
+The host sends `Audio` on the control connection, so a large video frame cannot hold it back. A client also accepts `Audio` on the video connection.
 The client may ignore `Audio`. A client that plays it drops a packet when playback falls behind.
 
 ## Log

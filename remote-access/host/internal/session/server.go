@@ -934,7 +934,7 @@ func (s *Server) audioLoop() {
 		if err != nil {
 			continue
 		}
-		_ = s.writeVideo(proto.TypeAudio, body)
+		_ = s.writeCtrl(proto.TypeAudio, body)
 	}
 }
 

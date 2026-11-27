@@ -374,6 +374,8 @@ func (c *Client) ctrlLoop(gen int, conn net.Conn) {
 			}
 		case proto.TypeLog:
 			c.handleLog(body)
+		case proto.TypeAudio:
+			c.handleAudio(body)
 		case proto.TypeBye:
 			c.fail(gen, "хост закрыл соединение")
 			return
@@ -411,27 +413,31 @@ func (c *Client) videoLoop(gen int) {
 				c.Ev.OnFrame(f.AnnexB, f.Flags)
 			}
 		case proto.TypeAudio:
-			var a proto.Audio
-			if err := a.Unmarshal(body); err != nil {
-				continue
-			}
-			if c.Ev.OnAudio == nil {
-				continue
-			}
-			if a.Codec == proto.AudioOpus {
-				cb := c.Ev.OnAudio
-				rate, ch := a.Rate, a.Channels
-				audioplay.SubmitOpus(a.PCM, func(pcm []byte) {
-					cb(pcm, rate, ch)
-				})
-				continue
-			}
-			c.Ev.OnAudio(a.PCM, a.Rate, a.Channels)
+			c.handleAudio(body)
 		case proto.TypeLog:
 			c.handleLog(body)
 		default:
 		}
 	}
+}
+
+func (c *Client) handleAudio(body []byte) {
+	var a proto.Audio
+	if err := a.Unmarshal(body); err != nil {
+		return
+	}
+	if c.Ev.OnAudio == nil {
+		return
+	}
+	if a.Codec == proto.AudioOpus {
+		cb := c.Ev.OnAudio
+		rate, ch := a.Rate, a.Channels
+		audioplay.SubmitOpus(a.PCM, func(pcm []byte) {
+			cb(pcm, rate, ch)
+		})
+		return
+	}
+	c.Ev.OnAudio(a.PCM, a.Rate, a.Channels)
 }
 
 func (c *Client) pingLoop(gen int) {

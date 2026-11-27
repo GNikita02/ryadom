@@ -51,7 +51,7 @@ func quotedDevice(line string) string {
 	return rest[:j]
 }
 
-func captureArgs(device string) []string {
+func captureInput(device string) []string {
 	if device == "" {
 		device = "default"
 	}
@@ -62,6 +62,5 @@ func captureArgs(device string) []string {
 		"-loopback", "1",
 		"-i", device,
 		"-ac", "2", "-ar", "48000",
-		"-f", "s16le", "pipe:1",
 	}
 }

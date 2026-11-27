@@ -91,7 +91,25 @@ type Server struct {
 	textBuf  string
 	textTime time.Time
 
+	inMu   sync.Mutex
+	inQ    []inEvent
+	inWake chan struct{}
+
 	OnStatus func(Status)
+}
+
+const (
+	inPtr = iota + 1
+	inKey
+	inText
+	inQueueCap = 128
+)
+
+type inEvent struct {
+	kind int
+	ptr  proto.Pointer
+	key  proto.Key
+	text string
 }
 
 func New() (*Server, error) {
@@ -123,6 +141,7 @@ func New() (*Server, error) {
 		screenH: sz.H,
 		ctx:     ctx,
 		cancel:  cancel,
+		inWake:  make(chan struct{}, 1),
 	}
 	copy(s.pin[:], pin)
 	s.token = token
@@ -171,10 +190,14 @@ func (s *Server) Listen() error {
 }
 
 func (s *Server) Start() {
-	s.wg.Add(4)
+	s.wg.Add(5)
 	go func() {
 		defer s.wg.Done()
 		s.acceptControl()
+	}()
+	go func() {
+		defer s.wg.Done()
+		s.inputLoop()
 	}()
 	go func() {
 		defer s.wg.Done()
@@ -380,8 +403,8 @@ func (s *Server) onControl(typ byte, body []byte) error {
 		if err := p.Unmarshal(body); err != nil {
 			return err
 		}
-		b := s.currentBounds()
-		return s.inp.Pointer(p, b.Dx(), b.Dy(), b.Min.X, b.Min.Y)
+		s.enqueueInput(inEvent{kind: inPtr, ptr: p})
+		return nil
 	case proto.TypeSelectDisplay:
 		var d proto.SelectDisplay
 		if err := d.Unmarshal(body); err != nil {
@@ -394,8 +417,8 @@ func (s *Server) onControl(typ byte, body []byte) error {
 		if err := k.Unmarshal(body); err != nil {
 			return err
 		}
-		s.flushTextNow()
-		return s.inp.Key(k)
+		s.enqueueInput(inEvent{kind: inKey, key: k})
+		return nil
 	case proto.TypeText:
 		var t proto.Text
 		if err := t.Unmarshal(body); err != nil {
@@ -612,6 +635,76 @@ func (s *Server) switchDisplay(index int) {
 	_ = s.sendDisplays()
 }
 
+func (s *Server) enqueueInput(ev inEvent) {
+	s.inMu.Lock()
+	q := s.inQ
+	if ev.kind == inPtr && ev.ptr.Wheel == 0 && len(q) > 0 {
+		last := &q[len(q)-1]
+		if last.kind == inPtr && last.ptr.Wheel == 0 && last.ptr.Buttons == ev.ptr.Buttons {
+			*last = ev
+			s.inMu.Unlock()
+			s.wakeInput()
+			return
+		}
+	}
+	if len(q) >= inQueueCap {
+		kept := q[:0]
+		skipped := false
+		for _, e := range q {
+			if !skipped && e.kind == inPtr && e.ptr.Wheel == 0 {
+				skipped = true
+				continue
+			}
+			kept = append(kept, e)
+		}
+		if !skipped {
+			s.inMu.Unlock()
+			return
+		}
+		q = kept
+	}
+	s.inQ = append(q, ev)
+	s.inMu.Unlock()
+	s.wakeInput()
+}
+
+func (s *Server) wakeInput() {
+	select {
+	case s.inWake <- struct{}{}:
+	default:
+	}
+}
+
+func (s *Server) inputLoop() {
+	for {
+		select {
+		case <-s.ctx.Done():
+			return
+		case <-s.inWake:
+		}
+		for {
+			s.inMu.Lock()
+			if len(s.inQ) == 0 {
+				s.inMu.Unlock()
+				break
+			}
+			ev := s.inQ[0]
+			s.inQ = s.inQ[1:]
+			s.inMu.Unlock()
+			switch ev.kind {
+			case inPtr:
+				b := s.currentBounds()
+				_ = s.inp.Pointer(ev.ptr, b.Dx(), b.Dy(), b.Min.X, b.Min.Y)
+			case inKey:
+				s.flushTextNow()
+				_ = s.inp.Key(ev.key)
+			case inText:
+				s.queueText(ev.text)
+			}
+		}
+	}
+}
+
 func (s *Server) currentBounds() image.Rectangle {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -788,7 +881,6 @@ func (s *Server) audioLoop() {
 			cap.Close()
 		}
 	}()
-	buf := make([]byte, audio.FrameBytes)
 	var seq uint32
 	for {
 		if s.ctx.Err() != nil {
@@ -824,7 +916,8 @@ func (s *Server) audioLoop() {
 			}
 			cap = next
 		}
-		if err := cap.Read(buf); err != nil {
+		buf, err := cap.Read()
+		if err != nil {
 			cap.Close()
 			cap = nil
 			continue
@@ -834,6 +927,7 @@ func (s *Server) audioLoop() {
 			Seq:      seq,
 			Rate:     audio.Rate,
 			Channels: audio.Channels,
+			Codec:    cap.Codec(),
 			PCM:      buf,
 		}
 		body, err := pkt.Marshal()

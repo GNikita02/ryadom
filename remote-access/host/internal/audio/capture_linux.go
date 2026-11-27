@@ -47,12 +47,11 @@ func MonitorDevice() (string, error) {
 	return "", fmt.Errorf("no pulse monitor")
 }
 
-func captureArgs(device string) []string {
+func captureInput(device string) []string {
 	return []string{
 		"-hide_banner", "-loglevel", "error",
 		"-fflags", "nobuffer",
 		"-f", "pulse", "-i", device,
 		"-ac", "2", "-ar", "48000",
-		"-f", "s16le", "pipe:1",
 	}
 }

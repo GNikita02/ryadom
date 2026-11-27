@@ -5,6 +5,7 @@ import (
 	"os/exec"
 
 	"ryadom/host/internal/ffbin"
+	"ryadom/host/internal/logx"
 )
 
 const (
@@ -15,12 +16,37 @@ const (
 )
 
 type Capture struct {
-	cmd *exec.Cmd
-	out io.ReadCloser
+	cmd   *exec.Cmd
+	out   io.ReadCloser
+	codec uint8
+	ogg   *oggDemux
 }
 
 func Start(device string) (*Capture, error) {
-	cmd := exec.Command(ffbin.Path(), captureArgs(device)...)
+	if opusAllowed() {
+		c, err := start(device, true)
+		if err == nil {
+			logx.Line("аудио: Opus 48 kbit/s, 20 мс")
+			return c, nil
+		}
+		banOpus(err)
+	}
+	c, err := start(device, false)
+	if err != nil {
+		return nil, err
+	}
+	logx.Line("аудио: PCM s16le 48 кГц стерео")
+	return c, nil
+}
+
+func start(device string, opus bool) (*Capture, error) {
+	args := captureInput(device)
+	if opus {
+		args = append(args, opusOutArgs()...)
+	} else {
+		args = append(args, pcmOutArgs()...)
+	}
+	cmd := exec.Command(ffbin.Path(), args...)
 	stdout, err := cmd.StdoutPipe()
 	if err != nil {
 		return nil, err
@@ -29,12 +55,28 @@ func Start(device string) (*Capture, error) {
 	if err := cmd.Start(); err != nil {
 		return nil, err
 	}
-	return &Capture{cmd: cmd, out: stdout}, nil
+	c := &Capture{cmd: cmd, out: stdout, codec: CodecPCM}
+	if opus {
+		c.codec = CodecOpus
+		c.ogg = &oggDemux{r: stdout}
+	}
+	return c, nil
 }
 
-func (c *Capture) Read(buf []byte) error {
+func (c *Capture) Codec() uint8 {
+	if c == nil {
+		return CodecPCM
+	}
+	return c.codec
+}
+
+func (c *Capture) Read() ([]byte, error) {
+	if c.codec == CodecOpus && c.ogg != nil {
+		return c.ogg.next()
+	}
+	buf := make([]byte, FrameBytes)
 	_, err := io.ReadFull(c.out, buf)
-	return err
+	return buf, err
 }
 
 func (c *Capture) Close() {
